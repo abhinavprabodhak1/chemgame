@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>JPP ChemClash</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+body{
+  margin:0;
+  font-family:Segoe UI, sans-serif;
+  text-align:center;
+  color:#222;
+  background:url("bg.jpg") center/cover no-repeat fixed;
+}
+
+.playing::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  backdrop-filter:blur(8px);
+  background:rgba(255,255,255,0.3);
+  z-index:-1;
+}
+
+/* Sections */
+#home, #settings, #quiz, #scoreboard, #endScreen{
+  margin:60px auto;
+  padding:30px;
+  width:90%;
+  max-width:520px;
+  border-radius:20px;
+  background:rgba(255,255,255,0.9);
+  box-shadow:0 10px 40px rgba(0,0,0,.3);
+  animation:fade .4s ease-in-out;
+}
+
+@keyframes fade{
+  from{opacity:0; transform:translateY(10px);}
+  to{opacity:1; transform:translateY(0);}
+}
+
+/* Logo */
+.logo{
+  width:240px;
+  max-width:80%;
+  margin-bottom:20px;
+}
+
+/* Buttons */
+button{
+  padding:14px 22px;
+  margin:10px;
+  border:none;
+  border-radius:14px;
+  cursor:pointer;
+  font-weight:bold;
+  background:#2563eb;
+  color:white;
+  transition:.2s;
+}
+
+button:hover{
+  transform:scale(1.05);
+  background:#1d4ed8;
+}
+
+input{
+  padding:6px;
+  margin:6px;
+  border-radius:6px;
+  border:1px solid #ccc;
+}
+
+/* Options grid */
+.options-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:15px;
+  max-width:400px;
+  margin:20px auto;
+}
+
+.correct{background:#16a34a !important;}
+.wrong{background:#dc2626 !important;}
+
+/* Timer */
+.timerContainer{
+  width:300px;
+  margin:15px auto;
+  background:#ddd;
+  height:10px;
+  border-radius:10px;
+}
+
+.timerBar{
+  height:10px;
+  width:100%;
+  background:#2563eb;
+  border-radius:10px;
+  transition:width 1s linear;
+}
+
+/* Credits */
+.credits{
+  margin-top:40px;
+  font-size:13px;
+  letter-spacing:1.5px;
+  opacity:0.8;
+  font-family:'Orbitron', sans-serif;
+}
+
+.hidden{display:none;}
+</style>
+</head>
+
+<body>
+
+<!-- HOME -->
+<div id="home">
+  <img src="logo.png" class="logo">
+  <button onclick="goToSettings()">Play</button>
+
+  <div class="credits">
+    -06 Omkar Ghanekar <br>
+    -07 Mihir Godbole <br>
+    -08 Arnav Godse <br>
+    -31 Sanat Pratinidhi
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div id="settings" class="hidden">
+  <h2>Settings</h2>
+
+  Teams (1–5)<br>
+  <input type="number" id="teamsInput" min="1" max="5" value="2"><br>
+
+  Questions (3–6)<br>
+  <input type="number" id="questionsInput" min="3" max="6" value="4"><br>
+
+  Time per Question (5–60 sec)<br>
+  <input type="number" id="timeInput" min="5" max="60" value="10"><br>
+
+  Number of Rounds (1–10)<br>
+  <input type="number" id="roundsInput" min="1" max="10" value="3"><br>
+
+  <label>
+    <input type="checkbox" id="negativeInput">
+    Negative Marking (-1)
+  </label><br><br>
+
+  <button onclick="startGame()">Start!</button>
+</div>
+
+<!-- QUIZ -->
+<div id="quiz" class="hidden">
+  <h2 id="teamTurn"></h2>
+  <h3 id="questionText"></h3>
+
+  <div class="timerContainer">
+    <div id="timerBar" class="timerBar"></div>
+  </div>
+  ⏳ <span id="timeText"></span>s
+
+  <div id="options" class="options-grid"></div>
+</div>
+
+<!-- SCOREBOARD -->
+<div id="scoreboard" class="hidden">
+  <h2>Scoreboard</h2>
+  <div id="scoreList"></div>
+  <button onclick="nextRound()">Next Round</button>
+</div>
+
+<!-- END SCREEN -->
+<div id="endScreen" class="hidden">
+  <h2>Game Over 🎉</h2>
+  <div id="finalScores"></div>
+  <button onclick="restartGame()">Play Again</button>
+  <button onclick="exitGame()">Exit</button>
+</div>
+
+<!-- AUDIO -->
+<audio id="bgMusic" src="sounds/bg.mp3" loop></audio>
+<audio id="correctSound" src="sounds/correct.mp3"></audio>
+<audio id="wrongSound" src="sounds/wrong.mp3"></audio>
+<audio id="clickSound" src="sounds/click.mp3"></audio>
+<audio id="countdownSound" src="sounds/countdown.mp3"></audio>
+
+<script>
+// ==================== QUESTION BANK ====================
+const questionBank = [
+
+/* ================= VALENCY (13) ================= */
+{topic:"valency",difficulty:"easy",q:"Valency of Hydrogen?",options:["1","2","3","0"],answer:"1"},
+{topic:"valency",difficulty:"easy",q:"Valency of Oxygen?",options:["1","2","3","4"],answer:"2"},
+{topic:"valency",difficulty:"easy",q:"Valency of Nitrogen?",options:["1","2","3","5"],answer:"3"},
+{topic:"valency",difficulty:"easy",q:"Valency of Carbon?",options:["2","3","4","5"],answer:"4"},
+{topic:"valency",difficulty:"easy",q:"Valency of Sodium?",options:["1","2","3","4"],answer:"1"},
+{topic:"valency",difficulty:"medium",q:"Valency of Iron in FeO?",options:["1","2","3","4"],answer:"2"},
+{topic:"valency",difficulty:"medium",q:"Valency of Copper in CuCl2?",options:["1","2","3","4"],answer:"2"},
+{topic:"valency",difficulty:"medium",q:"Valency of Zinc?",options:["1","2","3","4"],answer:"2"},
+{topic:"valency",difficulty:"medium",q:"Valency of Silver?",options:["1","2","3","4"],answer:"1"},
+{topic:"valency",difficulty:"hard",q:"Valency of Manganese in KMnO4?",options:["4","6","7","2"],answer:"7"},
+{topic:"valency",difficulty:"hard",q:"Valency of Chromium in K2Cr2O7?",options:["3","6","7","2"],answer:"6"},
+{topic:"valency",difficulty:"hard",q:"Valency of Sulphur in H2SO4?",options:["2","4","6","8"],answer:"6"},
+{topic:"valency",difficulty:"hard",q:"Valency of Nitrogen in HNO3?",options:["3","4","5","6"],answer:"5"},
+
+/* ================= MOLE (13) ================= */
+{topic:"mole",difficulty:"easy",q:"1 mole contains how many particles?",options:["6.022e23","1e23","1e22","10"],answer:"6.022e23"},
+{topic:"mole",difficulty:"easy",q:"Molar mass of H2?",options:["1","2","3","4"],answer:"2"},
+{topic:"mole",difficulty:"easy",q:"Molar mass of O2?",options:["16","32","18","8"],answer:"32"},
+{topic:"mole",difficulty:"easy",q:"Molar mass of CO2?",options:["44","28","32","40"],answer:"44"},
+{topic:"mole",difficulty:"medium",q:"Mass of 2 mol H2O?",options:["36g","18g","20g","40g"],answer:"36g"},
+{topic:"mole",difficulty:"medium",q:"Number of moles in 44g CO2?",options:["1","2","0.5","4"],answer:"1"},
+{topic:"mole",difficulty:"medium",q:"Atoms in 1 mol Na?",options:["6.022e23","1e23","2e23","10"],answer:"6.022e23"},
+{topic:"mole",difficulty:"medium",q:"Molecules in 2 mol O2?",options:["12.044e23","6.022e23","3e23","1e23"],answer:"12.044e23"},
+{topic:"mole",difficulty:"hard",q:"Number of atoms in 2 mol H2?",options:["4 mol atoms","2 mol atoms","1 mol atoms","0.5 mol atoms"],answer:"4 mol atoms"},
+{topic:"mole",difficulty:"hard",q:"Mass of 0.1 mol NaCl?",options:["5.85g","58.5g","0.585g","11.7g"],answer:"5.85g"},
+{topic:"mole",difficulty:"hard",q:"Volume of 3 mol gas at STP?",options:["67.2L","22.4L","33.6L","44.8L"],answer:"67.2L"},
+{topic:"mole",difficulty:"hard",q:"No. of molecules in 0.5 mol CO2?",options:["3.011e23","6.022e23","1e23","2e23"],answer:"3.011e23"},
+{topic:"mole",difficulty:"hard",q:"Mass of 0.2 mol CaCO3?",options:["20g","10g","2g","200g"],answer:"20g"},
+
+/* ================= BALANCING (13) ================= */
+{topic:"balancing",difficulty:"easy",q:"Balance: H2 + O2 → H2O",options:["2H2 + O2 → 2H2O","H2 + O2 → H2O2","H2 + 2O2 → H2O","2H2 + 2O2 → 2H2O"],answer:"2H2 + O2 → 2H2O"},
+{topic:"balancing",difficulty:"easy",q:"Balance: N2 + H2 → NH3",options:["N2 + 3H2 → 2NH3","N2 + H2 → NH3","2N2 + H2 → 2NH3","N2 + 2H2 → NH3"],answer:"N2 + 3H2 → 2NH3"},
+{topic:"balancing",difficulty:"easy",q:"Balance: Na + Cl2 → NaCl",options:["2Na + Cl2 → 2NaCl","Na + Cl2 → NaCl2","Na + Cl2 → 2NaCl","2Na + 2Cl2 → 2NaCl"],answer:"2Na + Cl2 → 2NaCl"},
+{topic:"balancing",difficulty:"medium",q:"Balance: Fe + O2 → Fe2O3",options:["4Fe + 3O2 → 2Fe2O3","2Fe + O2 → Fe2O3","Fe + O2 → Fe2O3","3Fe + 2O2 → Fe2O3"],answer:"4Fe + 3O2 → 2Fe2O3"},
+{topic:"balancing",difficulty:"medium",q:"Balance: Al + O2 → Al2O3",options:["4Al + 3O2 → 2Al2O3","2Al + O2 → Al2O3","Al + O2 → Al2O3","3Al + 2O2 → Al2O3"],answer:"4Al + 3O2 → 2Al2O3"},
+{topic:"balancing",difficulty:"medium",q:"Balance: HCl + NaOH → NaCl + H2O",options:["HCl + NaOH → NaCl + H2O","2HCl + NaOH → NaCl + H2O","HCl + 2NaOH → NaCl + H2O","2HCl + 2NaOH → 2NaCl + H2O"],answer:"HCl + NaOH → NaCl + H2O"},
+{topic:"balancing",difficulty:"hard",q:"Balance: C2H6 + O2 → CO2 + H2O",options:["2C2H6 + 7O2 → 4CO2 + 6H2O","C2H6 + O2 → CO2 + H2O","2C2H6 + 5O2 → 4CO2 + 6H2O","2C2H6 + 7O2 → 2CO2 + 3H2O"],answer:"2C2H6 + 7O2 → 4CO2 + 6H2O"},
+{topic:"balancing",difficulty:"hard",q:"Balance: C3H8 + O2 → CO2 + H2O",options:["C3H8 + 5O2 → 3CO2 + 4H2O","2C3H8 + 7O2 → 6CO2 + 8H2O","C3H8 + 4O2 → 3CO2 + 4H2O","C3H8 + 6O2 → 3CO2 + 4H2O"],answer:"C3H8 + 5O2 → 3CO2 + 4H2O"},
+{topic:"balancing",difficulty:"hard",q:"Balance: NH3 + O2 → NO + H2O",options:["4NH3 + 5O2 → 4NO + 6H2O","NH3 + O2 → NO + H2O","2NH3 + O2 → 2NO + H2O","4NH3 + 3O2 → 4NO + 6H2O"],answer:"4NH3 + 5O2 → 4NO + 6H2O"},
+{topic:"balancing",difficulty:"hard",q:"Balance: FeS2 + O2 → Fe2O3 + SO2",options:["4FeS2 + 11O2 → 2Fe2O3 + 8SO2","FeS2 + O2 → Fe2O3 + SO2","2FeS2 + 5O2 → Fe2O3 + 4SO2","4FeS2 + 7O2 → 2Fe2O3 + 4SO2"],answer:"4FeS2 + 11O2 → 2Fe2O3 + 8SO2"},
+{topic:"balancing",difficulty:"easy",q:"Balance: H2 + Cl2 → HCl",options:["H2 + Cl2 → 2HCl","2H2 + Cl2 → 2HCl","H2 + 2Cl2 → HCl","2H2 + 2Cl2 → 2HCl"],answer:"H2 + Cl2 → 2HCl"},
+{topic:"balancing",difficulty:"easy",q:"Balance: CaCO3 → CaO + CO2",options:["CaCO3 → CaO + CO2","2CaCO3 → CaO + CO2","CaCO3 → 2CaO + CO2","2CaCO3 → 2CaO + CO2"],answer:"CaCO3 → CaO + CO2"},
+
+/* ================= QUANTUM (13) ================= */
+{topic:"quantum",difficulty:"easy",q:"Principal quantum number is represented by?",options:["n","l","m","s"],answer:"n"},
+{topic:"quantum",difficulty:"easy",q:"Azimuthal quantum number is represented by?",options:["l","n","m","s"],answer:"l"},
+{topic:"quantum",difficulty:"easy",q:"Magnetic quantum number is represented by?",options:["m","n","l","s"],answer:"m"},
+{topic:"quantum",difficulty:"easy",q:"Spin quantum number is represented by?",options:["s","n","l","m"],answer:"s"},
+{topic:"quantum",difficulty:"medium",q:"Maximum number of orbitals in p-subshell?",options:["3","2","5","1"],answer:"3"},
+{topic:"quantum",difficulty:"medium",q:"Maximum number of orbitals in d-subshell?",options:["5","3","7","1"],answer:"5"},
+{topic:"quantum",difficulty:"medium",q:"Maximum number of orbitals in f-subshell?",options:["7","5","3","9"],answer:"7"},
+{topic:"quantum",difficulty:"medium",q:"Maximum electrons in one orbital?",options:["2","1","4","8"],answer:"2"},
+{topic:"quantum",difficulty:"medium",q:"Maximum electrons in p-subshell?",options:["6","2","10","14"],answer:"6"},
+{topic:"quantum",difficulty:"hard",q:"Possible m values if l=2?",options:["-2,-1,0,1,2","-1,0,1","0,1,2","-2,0,2"],answer:"-2,-1,0,1,2"},
+{topic:"quantum",difficulty:"hard",q:"Possible m values if l=1?",options:["-1,0,1","0,1","-2,-1,0","1,2,3"],answer:"-1,0,1"},
+{topic:"quantum",difficulty:"hard",q:"Spin quantum number values?",options:["+1/2,-1/2","+1,-1","0,1","1 only"],answer:"+1/2,-1/2"},
+{topic:"quantum",difficulty:"medium",q:"Value of l for s-subshell?",options:["0","1","2","3"],answer:"0"},
+
+/* ================= REACTIVITY (13) ================= */
+{topic:"reactivity",difficulty:"easy",q:"Most reactive metal?",options:["Potassium","Gold","Copper","Silver"],answer:"Potassium"},
+{topic:"reactivity",difficulty:"easy",q:"Least reactive metal?",options:["Gold","Potassium","Sodium","Calcium"],answer:"Gold"},
+{topic:"reactivity",difficulty:"easy",q:"Metal that reacts violently with water?",options:["Sodium","Copper","Silver","Gold"],answer:"Sodium"},
+{topic:"reactivity",difficulty:"easy",q:"Metal stored in kerosene?",options:["Potassium","Copper","Iron","Gold"],answer:"Potassium"},
+{topic:"reactivity",difficulty:"easy",q:"Metal used in thermite reaction?",options:["Aluminium","Copper","Silver","Mercury"],answer:"Aluminium"},
+{topic:"reactivity",difficulty:"medium",q:"Correct order (most to least): K, Na, Ca",options:["K > Na > Ca","Na > K > Ca","Ca > K > Na","K > Ca > Na"],answer:"K > Na > Ca"},
+{topic:"reactivity",difficulty:"medium",q:"Correct order: Zn, Fe, Cu",options:["Zn > Fe > Cu","Fe > Zn > Cu","Cu > Fe > Zn","Zn > Cu > Fe"],answer:"Zn > Fe > Cu"},
+{topic:"reactivity",difficulty:"medium",q:"Correct order: Mg, Al, Zn",options:["Mg > Al > Zn","Al > Mg > Zn","Zn > Mg > Al","Mg > Zn > Al"],answer:"Mg > Al > Zn"},
+{topic:"reactivity",difficulty:"medium",q:"Metal that does NOT react with dilute HCl?",options:["Copper","Magnesium","Zinc","Iron"],answer:"Copper"},
+{topic:"reactivity",difficulty:"medium",q:"Metal that displaces Cu from CuSO4?",options:["Iron","Silver","Gold","Mercury"],answer:"Iron"},
+{topic:"reactivity",difficulty:"hard",q:"Order: K, Na, Ca, Mg (most to least)",options:["K > Na > Ca > Mg","Na > K > Ca > Mg","K > Ca > Na > Mg","Mg > Ca > Na > K"],answer:"K > Na > Ca > Mg"},
+{topic:"reactivity",difficulty:"hard",q:"Order: Al, Zn, Fe, Cu",options:["Al > Zn > Fe > Cu","Zn > Al > Fe > Cu","Fe > Zn > Al > Cu","Al > Fe > Zn > Cu"],answer:"Al > Zn > Fe > Cu"},
+{topic:"reactivity",difficulty:"hard",q:"Which cannot displace H from water?",options:["Copper","Sodium","Potassium","Calcium"],answer:"Copper"}
+
+];
+
+
+// ==================== GAME VARIABLES ====================
+let teams = [];
+let numQuestions = 4;
+let timePerQuestion = 10;
+let negativeMarking = false;
+let currentTeam = 0;
+let currentQuestionIndex = 0;
+let currentQuestionSet = [];
+let timer;
+let timeLeft;
+let totalRounds = 3;
+let currentRound = 1;
+
+// ==================== FUNCTIONS ====================
+function show(sectionId){
+  document.querySelectorAll('#home, #settings, #quiz, #scoreboard, #endScreen')
+    .forEach(s => s.classList.add('hidden'));
+  document.getElementById(sectionId).classList.remove('hidden');
+}
+
+function goToSettings(){
+  show('settings');
+  document.getElementById('bgMusic').play();
+}
+
+function startGame(){
+  const t = parseInt(document.getElementById('teamsInput').value);
+  teams = Array.from({length:t}, (_, i)=>({name:'Team '+(i+1), score:0}));
+  numQuestions = parseInt(document.getElementById('questionsInput').value);
+  timePerQuestion = parseInt(document.getElementById('timeInput').value);
+  negativeMarking = document.getElementById('negativeInput').checked;
+  totalRounds = parseInt(document.getElementById('roundsInput').value);
+  currentRound = 1;
+
+  currentTeam = 0;
+  currentQuestionIndex = 0;
+  currentQuestionSet = shuffle(questionBank).slice(0,numQuestions);
+  show('quiz');
+  nextQuestion();
+}
+
+// Shuffle helper
+function shuffle(array){
+  let arr = [...array];
+  for(let i=arr.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+  return arr;
+}
+
+// Show next question
+function nextQuestion(){
+  if(currentQuestionIndex >= currentQuestionSet.length){
+    showScoreboard();
+    return;
+  }
+
+  const q = currentQuestionSet[currentQuestionIndex];
+  document.getElementById('teamTurn').textContent = teams[currentTeam].name+"'s Turn";
+  document.getElementById('questionText').textContent = q.q;
+
+  const optionsDiv = document.getElementById('options');
+  optionsDiv.innerHTML = '';
+  q.options.forEach(opt=>{
+    const btn = document.createElement('button');
+    btn.textContent = opt;
+    btn.onclick = ()=>checkAnswer(opt,q.answer,btn);
+    optionsDiv.appendChild(btn);
+  });
+
+  startTimer();
+}
+
+// Check answer
+function checkAnswer(selected, correct, btn){
+  clearInterval(timer);
+  if(selected === correct){
+    btn.classList.add('correct');
+    teams[currentTeam].score += 1;
+    document.getElementById('correctSound').play();
+  }else{
+    btn.classList.add('wrong');
+    if(negativeMarking) teams[currentTeam].score -= 1;
+    document.getElementById('wrongSound').play();
+  }
+
+  setTimeout(()=>{
+    currentQuestionIndex++;
+    currentTeam = (currentTeam+1)%teams.length;
+    nextQuestion();
+  },700);
+}
+
+// Timer
+function startTimer(){
+  timeLeft = timePerQuestion;
+  document.getElementById('timerBar').style.width='100%';
+  document.getElementById('timeText').textContent = timeLeft;
+  clearInterval(timer);
+  timer = setInterval(()=>{
+    timeLeft--;
+    document.getElementById('timeText').textContent = timeLeft;
+    document.getElementById('timerBar').style.width = (timeLeft/timePerQuestion*100)+'%';
+    if(timeLeft<=0){
+      clearInterval(timer);
+      currentQuestionIndex++;
+      currentTeam = (currentTeam+1)%teams.length;
+      nextQuestion();
+    }
+  },1000);
+}
+
+// Scoreboard
+function showScoreboard(){
+  show('scoreboard');
+  const scoreList = document.getElementById('scoreList');
+  scoreList.innerHTML = teams.map(t=>t.name+": "+t.score+" pts").join('<br>');
+}
+
+// Next round
+function nextRound(){
+  if(currentRound >= totalRounds){
+    showEndScreen();
+    return;
+  }
+  currentRound++;
+  currentQuestionIndex = 0;
+  currentQuestionSet = shuffle(questionBank).slice(0,numQuestions);
+  show('quiz');
+  nextQuestion();
+}
+
+// End screen
+function showEndScreen(){
+  show('endScreen');
+  const finalScores = document.getElementById('finalScores');
+  finalScores.innerHTML = teams.map(t=>t.name+": "+t.score+" pts").join('<br>');
+}
+
+// Restart game
+function restartGame(){
+  show('home');
+  teams = [];
+}
+
+// Exit
+function exitGame(){
+  show('home');
+  teams = [];
+}
+
+</script>
+</body>
+</html>
